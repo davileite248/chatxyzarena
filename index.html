@@ -1,0 +1,1095 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="neon">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>XYZ Arena · Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ---------- Temas ---------- */
+    :root, [data-tema="neon"] {
+      --bg-0: #0a0b14; --bg-1: #10121f; --bg-2: #161929; --bg-3: #1d2135; --line: #262b45;
+      --text: #e4e7f5; --muted: #8089ab; --neon: #8b5cf6; --cyan: #22d3ee;
+      --ok: #34d399; --err: #fb7185; --warn: #fbbf24;
+    }
+    [data-tema="sunset"] {
+      --bg-0: #140a10; --bg-1: #1d0f18; --bg-2: #251320; --bg-3: #311a2a; --line: #4a2640;
+      --text: #fbe9ee; --muted: #b08a9b; --neon: #fb7185; --cyan: #fbbf24;
+    }
+    [data-tema="matcha"] {
+      --bg-0: #08120f; --bg-1: #0d1c17; --bg-2: #11251f; --bg-3: #183229; --line: #25473b;
+      --text: #e3f5ec; --muted: #7fa898; --neon: #34d399; --cyan: #a3e635;
+    }
+    [data-tema="claro"] {
+      --bg-0: #e6e9f8; --bg-1: #f1f3fc; --bg-2: #ffffff; --bg-3: #eceefa; --line: #d5d9ee;
+      --text: #1d2036; --muted: #636a90; --neon: #7c3aed; --cyan: #0891b2;
+      --ok: #059669; --err: #e11d48;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      font-family: "Figtree", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg-0); color: var(--text); overflow: hidden;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; }
+    button:focus-visible, input:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+    .oculto { display: none !important; }
+
+    .app { display: grid; grid-template-columns: 72px 248px 1fr 228px; height: 100dvh; }
+
+    /* ---------- Barra de servidores ---------- */
+    .rail {
+      background: var(--bg-0); border-right: 1px solid var(--line);
+      display: flex; flex-direction: column; align-items: center; padding: 12px 0; gap: 10px;
+    }
+    .server {
+      width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center;
+      font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 15px; color: #fff;
+      background: linear-gradient(135deg, var(--neon), var(--cyan));
+      box-shadow: 0 0 18px color-mix(in srgb, var(--neon) 55%, transparent);
+    }
+    .server.off { background: var(--bg-3); color: var(--muted); box-shadow: none; border-radius: 24px; }
+
+    /* ---------- Canais ---------- */
+    .canais { background: var(--bg-1); display: flex; flex-direction: column; border-right: 1px solid var(--line); min-height: 0; z-index: 30; }
+    .canais h2 {
+      font-family: "Bricolage Grotesque", sans-serif; font-size: 17px; padding: 16px;
+      border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 9px;
+    }
+    .canais h2::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--err); }
+    .canais.online h2::before { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+    .lista-canais { padding: 12px 8px; flex: 1; display: flex; flex-direction: column; gap: 2px; overflow-y: auto; }
+    .canal {
+      display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+      padding: 8px 10px; border-radius: 8px; border: 0; background: transparent;
+      color: var(--muted); font-size: 14.5px; font-weight: 500;
+    }
+    .canal:hover { background: var(--bg-3); color: var(--text); }
+    .canal.ativo { background: var(--bg-3); color: var(--text); font-weight: 700; box-shadow: inset 3px 0 0 var(--neon); }
+    .canal .hash { opacity: .6; }
+    .canal.tem-novas { color: var(--text); font-weight: 700; }
+    .badge {
+      margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px;
+      background: var(--neon); color: #fff; font-size: 11.5px; font-weight: 700; display: grid; place-items: center;
+    }
+    .badge.men { background: var(--err); }
+
+    .temas { padding: 10px 16px 12px; border-top: 1px solid var(--line); }
+    .temas p { font-size: 12.5px; color: var(--muted); margin-bottom: 8px; }
+    .temas div { display: flex; gap: 8px; }
+    .tema-bolinha {
+      width: 26px; height: 26px; border-radius: 50%; border: 2px solid transparent;
+      box-shadow: 0 0 0 1px var(--line);
+    }
+    .tema-bolinha[aria-pressed="true"] { border-color: var(--text); }
+
+    .perfil {
+      background: var(--bg-0); padding: 10px; display: flex; align-items: center; gap: 10px;
+      border-top: 1px solid var(--line);
+    }
+    .perfil .nome-perfil { font-size: 13.5px; font-weight: 700; line-height: 1.2; }
+    .perfil .estado { font-size: 11.5px; color: var(--muted); }
+    .perfil .som {
+      margin-left: auto; width: 32px; height: 32px; border-radius: 8px;
+      background: var(--bg-3); border: 0; font-size: 15px;
+    }
+    .perfil .som:hover { background: var(--line); }
+
+    .avatar {
+      width: 40px; height: 40px; border-radius: 50%; flex: none; display: grid; place-items: center;
+      font-weight: 700; font-size: 17px; color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,.35);
+    }
+    .avatar.p { width: 36px; height: 36px; font-size: 18px; background: var(--bg-3); }
+
+    /* ---------- Conversa ---------- */
+    .conversa { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--bg-2); position: relative; }
+    .topo {
+      padding: 12px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px;
+      background: color-mix(in srgb, var(--bg-2) 85%, transparent);
+    }
+    .topo .menu-btn { display: none; background: var(--bg-3); border: 0; border-radius: 8px; width: 36px; height: 36px; font-size: 18px; }
+    .topo .hash-g { color: var(--cyan); font-size: 22px; font-weight: 800; }
+    .topo h1 { font-family: "Bricolage Grotesque", sans-serif; font-size: 18px; }
+    .topo small { margin-left: auto; color: var(--muted); font-size: 12.5px; text-align: right; }
+
+    #mensagens { list-style: none; flex: 1; overflow-y: auto; padding: 14px 0 8px; scrollbar-color: var(--line) transparent; }
+    .vazio { text-align: center; color: var(--muted); padding: 56px 24px; line-height: 1.6; }
+    .vazio .grande { font-size: 56px; display: block; margin-bottom: 6px; }
+    .vazio b { display: block; color: var(--text); font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; margin-bottom: 4px; }
+
+    .msg { display: flex; gap: 14px; padding: 2px 18px; position: relative; }
+    .msg:hover, .msg.sel { background: color-mix(in srgb, var(--text) 4%, transparent); }
+    .msg.nova { margin-top: 14px; padding-top: 4px; }
+    .msg.cont .avatar { visibility: hidden; height: 0; }
+    .msg.minha .autor::after { content: "você"; font-size: 11px; font-weight: 600; margin-left: 6px; color: var(--muted); }
+    .msg.cita { background: color-mix(in srgb, var(--neon) 12%, transparent); box-shadow: inset 3px 0 0 var(--neon); }
+    .corpo { min-width: 0; flex: 1; }
+    .cabecalho { display: flex; align-items: baseline; gap: 8px; }
+    .autor { font-weight: 700; font-size: 15px; }
+    .hora { font-size: 11.5px; color: var(--muted); }
+    .texto { font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .texto code {
+      font-family: ui-monospace, Consolas, monospace; font-size: 13.5px; background: var(--bg-0);
+      border: 1px solid var(--line); border-radius: 5px; padding: 1px 5px;
+    }
+    .texto a { color: var(--cyan); }
+    .men { background: color-mix(in srgb, var(--neon) 28%, transparent); color: var(--text); border-radius: 4px; padding: 0 3px; font-weight: 600; }
+
+    .foto {
+      display: block; max-width: min(380px, 100%); max-height: 320px; border-radius: 12px; margin-top: 4px;
+      border: 1px solid var(--line); cursor: zoom-in; background: var(--bg-3);
+    }
+
+    /* Figurinhas */
+    .sticker { margin-top: 4px; width: max-content; user-select: none; }
+    .sticker.emo {
+      font-size: 92px; line-height: 1.05; padding: 2px 6px;
+      filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+              drop-shadow(0 6px 8px rgba(0,0,0,.35));
+      transform: rotate(var(--giro, -3deg));
+    }
+    .sticker.txt {
+      font-family: "Bricolage Grotesque", sans-serif; font-weight: 800; font-size: 38px; line-height: 1;
+      color: #fff; padding: 12px 20px 14px; border-radius: 18px; border: 4px solid #fff;
+      background: linear-gradient(135deg, var(--c1), var(--c2)); transform: rotate(var(--giro, -4deg));
+      text-shadow: 0 3px 0 rgba(0,0,0,.25); box-shadow: 0 8px 18px rgba(0,0,0,.35);
+    }
+    .sticker.pequeno.emo { font-size: 40px; }
+    .sticker.pequeno.txt { font-size: 20px; padding: 7px 12px 9px; border-width: 3px; border-radius: 12px; }
+
+    .sistema { text-align: center; font-size: 12.5px; color: var(--muted); padding: 10px 18px; }
+    .sistema.erro { color: var(--err); }
+
+    /* Ferramentas da mensagem (reagir) */
+    .tools {
+      position: absolute; right: 18px; top: -16px; display: none; gap: 2px; padding: 3px;
+      background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px; z-index: 5;
+      box-shadow: 0 6px 18px rgba(0,0,0,.35);
+    }
+    .msg:hover .tools, .msg.sel .tools { display: flex; }
+    .tools button { border: 0; background: transparent; width: 32px; height: 30px; border-radius: 7px; font-size: 17px; }
+    .tools button:hover { background: var(--bg-3); }
+
+    .reacoes { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+    .reacoes:empty { display: none; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 12px;
+      background: var(--bg-3); border: 1px solid var(--line); font-size: 14px;
+    }
+    .chip b { font-size: 12.5px; color: var(--muted); }
+    .chip.meu { border-color: var(--neon); background: color-mix(in srgb, var(--neon) 20%, var(--bg-3)); }
+    .chip.meu b { color: var(--text); }
+
+    .digitando { height: 22px; padding: 0 20px; font-size: 12.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+    .pontos { display: inline-flex; gap: 3px; }
+    .pontos i { width: 5px; height: 5px; border-radius: 50%; background: var(--cyan); opacity: .4; }
+    .novas-pill {
+      position: absolute; left: 50%; bottom: 130px; transform: translateX(-50%); z-index: 6;
+      background: var(--neon); color: #fff; border: 0; border-radius: 20px; padding: 7px 16px; font-weight: 700; font-size: 13px;
+      box-shadow: 0 8px 20px rgba(0,0,0,.4);
+    }
+
+    /* ---------- Entrada ---------- */
+    form { padding: 0 18px 18px; position: relative; }
+    .previa {
+      display: flex; align-items: center; gap: 12px; background: var(--bg-1); border: 1px solid var(--line);
+      border-bottom: 0; border-radius: 10px 10px 0 0; padding: 8px 12px; font-size: 13px; color: var(--muted);
+    }
+    .previa img { height: 52px; border-radius: 8px; }
+    .previa button { margin-left: auto; border: 0; background: var(--bg-3); border-radius: 8px; width: 30px; height: 30px; }
+    .barra {
+      background: var(--bg-3); border: 1px solid var(--line); border-radius: 12px;
+      display: flex; align-items: center; gap: 4px; padding: 4px 6px 4px 6px;
+    }
+    .previa:not(.oculto) + .barra { border-radius: 0 0 12px 12px; }
+    .barra:focus-within { border-color: var(--neon); box-shadow: 0 0 0 3px color-mix(in srgb, var(--neon) 25%, transparent); }
+    .barra.invalido { border-color: var(--err); }
+    #mensagem {
+      font: inherit; font-size: 15px; color: var(--text); background: transparent;
+      border: 0; outline: 0; padding: 11px 6px; min-width: 0; flex: 1;
+    }
+    #mensagem::placeholder { color: var(--muted); }
+    .ico-btn { background: transparent; border: 0; font-size: 20px; width: 38px; height: 38px; border-radius: 8px; flex: none; }
+    .ico-btn:hover, .ico-btn[aria-expanded="true"] { background: var(--line); }
+    #enviar {
+      border: 0; background: linear-gradient(135deg, var(--neon), color-mix(in srgb, var(--neon) 65%, #000));
+      font-weight: 700; padding: 0 18px; height: 38px; border-radius: 9px; color: #fff;
+    }
+    #enviar:hover { filter: brightness(1.15); }
+    #enviar:disabled { opacity: .45; cursor: not-allowed; filter: none; }
+
+    /* Seletor de emojis / figurinhas */
+    .picker {
+      position: absolute; right: 18px; bottom: 70px; width: min(372px, calc(100% - 36px)); height: 340px;
+      background: var(--bg-1); border: 1px solid var(--line); border-radius: 14px; display: none; flex-direction: column;
+      box-shadow: 0 14px 40px rgba(0,0,0,.5); z-index: 20; overflow: hidden;
+    }
+    .picker.aberto { display: flex; }
+    .abas { display: flex; border-bottom: 1px solid var(--line); }
+    .abas button { flex: 1; border: 0; background: transparent; padding: 11px; font-weight: 700; color: var(--muted); font-size: 14px; }
+    .abas button[aria-selected="true"] { color: var(--text); box-shadow: inset 0 -3px 0 var(--neon); }
+    .painel { flex: 1; overflow-y: auto; padding: 6px 10px 12px; scrollbar-color: var(--line) transparent; }
+    .painel h3 { font-size: 13px; color: var(--muted); font-weight: 600; margin: 10px 2px 6px; }
+    .grade { display: grid; gap: 4px; }
+    .grade.e { grid-template-columns: repeat(8, 1fr); }
+    .grade.s { grid-template-columns: repeat(4, 1fr); }
+    .grade.t { grid-template-columns: repeat(3, 1fr); gap: 10px 6px; padding: 4px 0 8px; }
+    .grade button { background: transparent; border: 0; border-radius: 8px; }
+    .grade button:hover { background: var(--bg-3); }
+    .grade.e button { font-size: 22px; height: 38px; }
+    .grade.s button { padding: 4px 0; display: grid; place-items: center; }
+    .grade.t button { display: grid; place-items: center; padding: 6px 0; }
+    .grade .sticker { margin: 0; transition: transform .12s; }
+    .grade button:hover .sticker { transform: scale(1.1) rotate(var(--giro, 0deg)); }
+
+    /* Lightbox + arrastar */
+    #lightbox {
+      position: fixed; inset: 0; background: rgba(0,0,0,.82); display: none; place-items: center; z-index: 100; cursor: zoom-out; padding: 24px;
+    }
+    #lightbox.aberto { display: grid; }
+    #lightbox img { max-width: 100%; max-height: 100%; border-radius: 12px; }
+    #soltar {
+      position: absolute; inset: 0; z-index: 40; display: none; place-items: center; text-align: center;
+      background: color-mix(in srgb, var(--bg-0) 82%, transparent); border: 3px dashed var(--neon); margin: 10px; border-radius: 18px;
+      font-family: "Bricolage Grotesque", sans-serif; font-size: 22px; pointer-events: none;
+    }
+    #soltar.ativo { display: grid; }
+    #soltar span { display: block; font-size: 56px; }
+
+    .toast {
+      position: fixed; left: 50%; bottom: 96px; transform: translateX(-50%); z-index: 120;
+      background: var(--bg-1); border: 1px solid var(--line); border-radius: 10px; padding: 10px 16px; font-size: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.45); max-width: 90vw;
+    }
+    .toast.erro { border-color: var(--err); }
+
+    /* ---------- Membros ---------- */
+    .membros { background: var(--bg-1); border-left: 1px solid var(--line); padding: 16px 12px; overflow-y: auto; }
+    .membros h3 { font-size: 13px; color: var(--muted); font-weight: 600; padding: 0 6px 10px; }
+    .membro { display: flex; align-items: center; gap: 10px; padding: 6px; border-radius: 8px; font-size: 14.5px; font-weight: 500; }
+    .membro:hover { background: var(--bg-3); }
+    .membro .avatar { width: 32px; height: 32px; font-size: 15px; position: relative; overflow: visible; }
+    .membro .avatar::after {
+      content: ""; position: absolute; right: -2px; bottom: -2px; width: 10px; height: 10px; border-radius: 50%;
+      background: var(--ok); border: 2px solid var(--bg-1);
+    }
+    .membro span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* ---------- Entrada (login) ---------- */
+    #login {
+      position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 20px;
+      background:
+        radial-gradient(900px 500px at 15% 10%, color-mix(in srgb, var(--neon) 35%, transparent), transparent 60%),
+        radial-gradient(700px 500px at 90% 90%, color-mix(in srgb, var(--cyan) 28%, transparent), transparent 60%),
+        var(--bg-0);
+    }
+    #login.oculto { display: none; }
+    .cartao {
+      width: min(420px, 100%); background: var(--bg-1); border: 1px solid var(--line); border-radius: 20px; padding: 28px;
+      box-shadow: 0 24px 60px rgba(0,0,0,.5);
+    }
+    .cartao h1 { font-family: "Bricolage Grotesque", sans-serif; font-size: 30px; line-height: 1.1; margin-bottom: 6px; }
+    .cartao p { color: var(--muted); font-size: 14.5px; margin-bottom: 20px; line-height: 1.5; }
+    .cartao label { display: block; font-size: 13.5px; font-weight: 600; margin-bottom: 8px; }
+    .cartao input {
+      width: 100%; font: inherit; font-size: 16px; color: var(--text); background: var(--bg-3); border: 1px solid var(--line);
+      border-radius: 10px; padding: 12px 14px; margin-bottom: 18px;
+    }
+    .cartao input:focus { border-color: var(--neon); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--neon) 25%, transparent); }
+    .cartao input.invalido { border-color: var(--err); }
+    .avatares { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 22px; }
+    .avatares button {
+      aspect-ratio: 1; border-radius: 14px; border: 2px solid transparent; background: var(--bg-3); font-size: 24px;
+    }
+    .avatares button[aria-pressed="true"] { border-color: var(--neon); background: color-mix(in srgb, var(--neon) 20%, var(--bg-3)); }
+    .entrar {
+      width: 100%; border: 0; border-radius: 12px; padding: 14px; font-weight: 700; font-size: 16px; color: #fff;
+      background: linear-gradient(135deg, var(--neon), var(--cyan));
+    }
+    .entrar:hover { filter: brightness(1.1); }
+    .erro-txt { color: var(--err); font-size: 13px; margin: -10px 0 14px; min-height: 0; }
+
+    /* ---------- Responsivo ---------- */
+    @media (max-width: 1100px) {
+      .app { grid-template-columns: 72px 248px 1fr; }
+      .membros { display: none; }
+    }
+    @media (max-width: 760px) {
+      .app { grid-template-columns: 1fr; }
+      .rail { display: none; }
+      .canais { position: fixed; inset: 0 auto 0 0; width: 280px; transform: translateX(-100%); transition: transform .2s; }
+      .canais.aberto { transform: none; box-shadow: 0 0 0 100vmax rgba(0,0,0,.55); }
+      .topo .menu-btn { display: block; }
+      .topo small { display: none; }
+      .sticker.emo { font-size: 72px; }
+      .tools { right: 8px; }
+      .msg { padding: 2px 12px; gap: 10px; }
+      form { padding: 0 10px 12px; }
+      .picker { right: 10px; bottom: 62px; }
+    }
+    @media (prefers-reduced-motion: no-preference) {
+      .msg.entrou { animation: entra .18s ease-out; }
+      .sticker.emo.pop, .sticker.txt.pop { animation: pop .4s cubic-bezier(.3,1.6,.5,1); }
+      .pontos i { animation: pulo 1s infinite; }
+      .pontos i:nth-child(2) { animation-delay: .15s; }
+      .pontos i:nth-child(3) { animation-delay: .3s; }
+      @keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+      @keyframes pop { from { transform: scale(.3) rotate(-18deg); opacity: 0; } }
+      @keyframes pulo { 50% { opacity: 1; transform: translateY(-3px); } }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Tela de entrada -->
+  <div id="login">
+    <div class="cartao">
+      <h1>Bem-vindo à XYZ Arena</h1>
+      <p>Escolha um nome e um avatar para entrar. É assim que a equipe vai ver você no chat.</p>
+      <label for="login-nome">Seu nome</label>
+      <input type="text" id="login-nome" maxlength="24" autocomplete="off" placeholder="Como quer ser chamado?">
+      <div class="erro-txt" id="login-erro"></div>
+      <label id="rotulo-avatar">Seu avatar</label>
+      <div class="avatares" id="avatares" role="group" aria-labelledby="rotulo-avatar"></div>
+      <button class="entrar" id="entrar" type="button">Entrar no chat</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <nav class="rail" aria-hidden="true">
+      <div class="server">XYZ</div>
+      <div class="server off">+</div>
+    </nav>
+
+    <aside class="canais" id="canais">
+      <h2 id="status">Conectando...</h2>
+      <div class="lista-canais" id="lista-canais"></div>
+
+      <div class="temas">
+        <p>Tema</p>
+        <div id="temas"></div>
+      </div>
+
+      <div class="perfil">
+        <div class="avatar p" id="perfil-avatar">?</div>
+        <div>
+          <div class="nome-perfil" id="perfil-nome">Visitante</div>
+          <div class="estado" id="perfil-estado">Offline</div>
+        </div>
+        <button class="som" id="som" type="button" title="Som de notificação" aria-label="Ativar ou desativar som">🔔</button>
+      </div>
+    </aside>
+
+    <main class="conversa" id="conversa">
+      <div class="topo">
+        <button class="menu-btn" id="menu-btn" type="button" aria-label="Abrir canais">☰</button>
+        <span class="hash-g">#</span><h1 id="topo-nome">geral</h1>
+        <small id="topo-desc">Chat interno da equipe</small>
+      </div>
+
+      <ul id="mensagens" aria-live="polite"></ul>
+      <button class="novas-pill oculto" id="novas" type="button">↓ Novas mensagens</button>
+      <div class="digitando" id="digitando"></div>
+
+      <form id="form" autocomplete="off">
+        <div class="picker" id="picker">
+          <div class="abas" role="tablist">
+            <button type="button" role="tab" id="aba-fig" aria-selected="true">Figurinhas</button>
+            <button type="button" role="tab" id="aba-emo" aria-selected="false">Emojis</button>
+          </div>
+          <div class="painel" id="painel"></div>
+        </div>
+
+        <div class="previa oculto" id="previa">
+          <img id="previa-img" alt="Prévia da imagem">
+          <span>Imagem pronta. Escreva uma legenda, se quiser, e envie.</span>
+          <button type="button" id="previa-x" aria-label="Remover imagem">✕</button>
+        </div>
+        <div class="barra" id="barra">
+          <button type="button" class="ico-btn" id="anexo" aria-label="Anexar imagem" title="Anexar imagem">📎</button>
+          <input type="file" id="arquivo" accept="image/*" class="oculto">
+          <input type="text" id="mensagem" placeholder="Mensagem em #geral" autocomplete="off" maxlength="1000">
+          <button type="button" class="ico-btn" id="picker-btn" aria-label="Figurinhas e emojis" aria-expanded="false" title="Figurinhas e emojis">🎭</button>
+          <button type="submit" id="enviar">Enviar</button>
+        </div>
+      </form>
+
+      <div id="soltar"><div><span>🖼️</span>Solte a imagem para enviar</div></div>
+    </main>
+
+    <aside class="membros" id="membros-box">
+      <h3 id="membros-titulo">Online</h3>
+      <div id="membros"></div>
+    </aside>
+  </div>
+
+  <div id="lightbox" aria-label="Imagem ampliada"><img alt="Imagem ampliada"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+  /* =====================================================================
+     Chat XYZ Arena
+     Tudo passa pelo evento 'chat message', então o server.js não muda.
+     Cada mensagem é um objeto com "tipo": texto, imagem, sticker, sistema,
+     reacao, digitando, oi, entrou, saiu.
+     ===================================================================== */
+  const socket = io();
+  const $ = s => document.querySelector(s);
+
+  const CANAIS = [
+    { id: 'geral',     nome: 'geral',     desc: 'Chat interno da equipe' },
+    { id: 'projetos',  nome: 'projetos',  desc: 'Andamento e dúvidas dos projetos' },
+    { id: 'suporte',   nome: 'suporte',   desc: 'Precisa de ajuda? Pergunte aqui' },
+    { id: 'off-topic', nome: 'off-topic', desc: 'Memes, café e conversa fiada' }
+  ];
+  const TEMAS = [
+    { id: 'neon',   nome: 'Neon',   cor: 'linear-gradient(135deg,#8b5cf6,#22d3ee)' },
+    { id: 'sunset', nome: 'Sunset', cor: 'linear-gradient(135deg,#fb7185,#fbbf24)' },
+    { id: 'matcha', nome: 'Matcha', cor: 'linear-gradient(135deg,#34d399,#a3e635)' },
+    { id: 'claro',  nome: 'Claro',  cor: 'linear-gradient(135deg,#ffffff,#c4b5fd)' }
+  ];
+  const AVATARES = ['😎','🦊','🐼','🐸','🦄','🐙','👾','🤖','🐱','🦉','🧑‍🚀','🥷'];
+  const REACOES_RAPIDAS = ['👍','❤️','😂','🔥','😮'];
+  const LIMITE_IMG = 800000;   // o Socket.io aceita ~1 MB por mensagem por padrão
+
+  const PACOTES = {
+    'Reações':   ['🔥','😂','😎','🤯','🥳','😭','🤝','💀','🫡','💜','👀','🙌'],
+    'Gamer':     ['🎮','🏆','🕹️','👾','⚔️','🛡️','💣','🎯','👑','🧠','⚡','🚀'],
+    'Bichinhos': ['🐱','🐶','🦊','🐼','🐸','🦄','🐙','🦖','🐧','🐵','🦉','🐢'],
+    'Comida':    ['🍕','🍔','🍟','🍩','🍺','☕','🍉','🌮','🍣','🍿','🧁','🍫']
+  };
+  const FIG_TEXTO = ['GG','NICE!','BORA!','KKKK','F','LOL','TOP','AFK','WOW','BRB','VALEU','OK'];
+  const EMOJIS = {
+    'Carinhas': '😀 😃 😄 😁 😆 😅 😂 🤣 😊 😇 🙂 😉 😍 🥰 😘 😋 😛 😜 🤪 🤩 🥳 😎 🤓 🧐 😏 😒 🙄 😬 😮 😱 😳 🥺 😢 😭 😤 😡 🤯 🥶 🥵 😴 🤔 🤫 🤭'.split(' '),
+    'Gestos': '👍 👎 👏 🙌 🙏 🤝 💪 ✌️ 🤞 👌 🤘 👋 ✍️ 🫶 🫡 👀 🧠'.split(' '),
+    'Corações e símbolos': '❤️ 🧡 💛 💚 💙 💜 🖤 🤍 💔 💯 ✨ ⭐ 🔥 ⚡ 🎉 🎊 ✅ ❌ ❓ ❗'.split(' '),
+    'Trabalho e diversão': '💻 📱 📊 📅 📌 🔔 💡 🛠️ 🐛 🚀 🎮 🏆 🎯 🎧 🎵 ☕ 🍕 🍺 🎂 🏖️'.split(' ')
+  };
+
+  /* ---------- Estado ---------- */
+  let eu = null;                       // { nome, av }
+  let canalAtual = 'geral';
+  const store = {};                    // mensagens por canal
+  CANAIS.forEach(c => store[c.id] = []);
+  const naoLidas = {};                 // canal -> { n, men }
+  const reacoes = {};                  // idMsg -> { emoji: Set(nomes) }
+  const presenca = new Map();          // nome -> { av, ts }
+  const digitando = {};                // canal -> Map(nome -> timeout)
+  CANAIS.forEach(c => digitando[c.id] = new Map());
+  let pendenteImg = null;
+  let ultimaRender = null;
+  let colado = true;
+  let novasContador = 0;
+  let somLigado = true;
+  let tituloPendente = 0;
+  let ultimoDigitando = 0;
+
+  /* ---------- Utilidades ---------- */
+  function lerStorage(k, padrao) { try { return localStorage.getItem(k) ?? padrao; } catch (e) { return padrao; } }
+  function gravarStorage(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignora */ } }
+  function novoId() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function hashDe(s) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }
+  function corDoNome(nome) { return `hsl(${hashDe(nome) % 360} 65% 55%)`; }
+  function hora(ts) { return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); }
+  function canalInfo(id) { return CANAIS.find(c => c.id === id) || CANAIS[0]; }
+
+  let toastTimer;
+  function toast(texto, erro = false) {
+    document.querySelectorAll('.toast').forEach(t => t.remove());
+    const t = document.createElement('div');
+    t.className = 'toast' + (erro ? ' erro' : '');
+    t.textContent = texto;
+    document.body.appendChild(t);
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.remove(), 3200);
+  }
+
+  let ctxAudio;
+  function bipe() {
+    if (!somLigado) return;
+    try {
+      ctxAudio = ctxAudio || new (window.AudioContext || window.webkitAudioContext)();
+      const osc = ctxAudio.createOscillator(), gain = ctxAudio.createGain();
+      osc.frequency.value = 740;
+      gain.gain.setValueAtTime(.08, ctxAudio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(.001, ctxAudio.currentTime + .18);
+      osc.connect(gain).connect(ctxAudio.destination);
+      osc.start(); osc.stop(ctxAudio.currentTime + .18);
+    } catch (e) { /* sem suporte: ignora */ }
+  }
+
+  function criarAvatar(nome, av, extra = '') {
+    const d = document.createElement('div');
+    d.className = 'avatar ' + extra;
+    d.textContent = av || nome[0].toUpperCase();
+    d.style.background = corDoNome(nome);
+    return d;
+  }
+
+  /* ---------- Tema ---------- */
+  function aplicarTema(id) {
+    document.documentElement.dataset.tema = id;
+    gravarStorage('xyz-tema', id);
+    document.querySelectorAll('.tema-bolinha').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.id === id)));
+  }
+  TEMAS.forEach(t => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'tema-bolinha'; b.dataset.id = t.id;
+    b.style.background = t.cor; b.title = t.nome; b.setAttribute('aria-label', 'Tema ' + t.nome);
+    b.addEventListener('click', () => aplicarTema(t.id));
+    $('#temas').appendChild(b);
+  });
+  aplicarTema(lerStorage('xyz-tema', 'neon'));
+
+  $('#som').addEventListener('click', () => {
+    somLigado = !somLigado;
+    $('#som').textContent = somLigado ? '🔔' : '🔕';
+  });
+
+  /* ---------- Texto rico: **negrito**, *itálico*, `código`, links e @menções ---------- */
+  const RE_RICO = /(\*\*[^*\n]+\*\*|\*[^*\n]+\*|`[^`\n]+`|https?:\/\/[^\s<]+|@[\p{L}\p{N}_.-]+)/gu;
+  function montarTexto(el, texto) {
+    texto.split(RE_RICO).forEach(p => {
+      if (!p) return;
+      let n;
+      if (p.length > 4 && p.startsWith('**') && p.endsWith('**')) { n = document.createElement('strong'); n.textContent = p.slice(2, -2); }
+      else if (p.length > 2 && p[0] === '`' && p.endsWith('`')) { n = document.createElement('code'); n.textContent = p.slice(1, -1); }
+      else if (p.length > 2 && p[0] === '*' && p.endsWith('*')) { n = document.createElement('em'); n.textContent = p.slice(1, -1); }
+      else if (/^https?:\/\//.test(p)) { n = document.createElement('a'); n.href = p; n.textContent = p; n.target = '_blank'; n.rel = 'noopener noreferrer'; }
+      else if (p.length > 1 && p[0] === '@') { n = document.createElement('span'); n.className = 'men'; n.textContent = p; }
+      else n = document.createTextNode(p);
+      el.appendChild(n);
+    });
+  }
+
+  /* ---------- Figurinhas ---------- */
+  function criarSticker(id, pequeno = false) {
+    const d = document.createElement('div');
+    const h = hashDe(id);
+    d.style.setProperty('--giro', ((h % 11) - 5) + 'deg');
+    if (id.startsWith('t:')) {
+      d.className = 'sticker txt';
+      d.textContent = id.slice(2);
+      d.style.setProperty('--c1', `hsl(${h % 360} 80% 55%)`);
+      d.style.setProperty('--c2', `hsl(${(h + 55) % 360} 80% 50%)`);
+    } else {
+      d.className = 'sticker emo';
+      d.textContent = id.slice(2);
+    }
+    if (pequeno) d.classList.add('pequeno');
+    return d;
+  }
+
+  /* ---------- Seletor ---------- */
+  const picker = $('#picker'), painel = $('#painel');
+  function abrirPicker(abrir) {
+    picker.classList.toggle('aberto', abrir);
+    $('#picker-btn').setAttribute('aria-expanded', String(abrir));
+  }
+  function mostrarAba(qual) {
+    $('#aba-fig').setAttribute('aria-selected', String(qual === 'fig'));
+    $('#aba-emo').setAttribute('aria-selected', String(qual === 'emo'));
+    painel.innerHTML = '';
+    painel.scrollTop = 0;
+    if (qual === 'emo') {
+      Object.entries(EMOJIS).forEach(([titulo, lista]) => {
+        const h = document.createElement('h3'); h.textContent = titulo;
+        const g = document.createElement('div'); g.className = 'grade e';
+        lista.forEach(e => {
+          const b = document.createElement('button'); b.type = 'button'; b.textContent = e;
+          b.addEventListener('click', () => { $('#mensagem').value += e; $('#mensagem').focus(); });
+          g.appendChild(b);
+        });
+        painel.append(h, g);
+      });
+    } else {
+      const h0 = document.createElement('h3'); h0.textContent = 'Com texto';
+      const g0 = document.createElement('div'); g0.className = 'grade t';
+      FIG_TEXTO.forEach(t => g0.appendChild(botaoSticker('t:' + t)));
+      painel.append(h0, g0);
+      Object.entries(PACOTES).forEach(([titulo, lista]) => {
+        const h = document.createElement('h3'); h.textContent = titulo;
+        const g = document.createElement('div'); g.className = 'grade s';
+        lista.forEach(e => g.appendChild(botaoSticker('e:' + e)));
+        painel.append(h, g);
+      });
+    }
+  }
+  function botaoSticker(id) {
+    const b = document.createElement('button'); b.type = 'button';
+    b.setAttribute('aria-label', 'Figurinha ' + id.slice(2));
+    b.appendChild(criarSticker(id, true));
+    b.addEventListener('click', () => { emitir({ tipo: 'sticker', sticker: id }); abrirPicker(false); });
+    return b;
+  }
+  $('#picker-btn').addEventListener('click', () => { const abrir = !picker.classList.contains('aberto'); abrirPicker(abrir); if (abrir) mostrarAba('fig'); });
+  $('#aba-fig').addEventListener('click', () => mostrarAba('fig'));
+  $('#aba-emo').addEventListener('click', () => mostrarAba('emo'));
+  document.addEventListener('click', e => {
+    if (!e.target.closest('#picker') && !e.target.closest('#picker-btn')) abrirPicker(false);
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { abrirPicker(false); $('#lightbox').classList.remove('aberto'); }
+  });
+
+  /* ---------- Envio ---------- */
+  function emitir(extra) {
+    if (!eu) return;
+    if (!socket.connected && extra.tipo !== 'digitando' && extra.tipo !== 'oi') {
+      toast('Sem conexão. Aguarde a reconexão para enviar.', true);
+      return;
+    }
+    socket.emit('chat message', Object.assign({ id: novoId(), nome: eu.nome, av: eu.av, canal: canalAtual, ts: Date.now() }, extra));
+  }
+
+  function comando(t) {
+    const m = t.match(/^\/(\w+)\s*(.*)$/);
+    if (!m) return false;
+    const cmd = m[1].toLowerCase(), resto = m[2];
+    if (cmd === 'dado') { emitir({ tipo: 'sistema', texto: `🎲 ${eu.nome} rolou um dado e tirou ${1 + Math.floor(Math.random() * 6)}` }); return true; }
+    if (cmd === 'moeda') { emitir({ tipo: 'sistema', texto: `🪙 ${eu.nome} jogou uma moeda: deu ${Math.random() < .5 ? 'cara' : 'coroa'}` }); return true; }
+    if (cmd === 'shrug') { emitir({ tipo: 'texto', texto: (resto + ' ¯\\_(ツ)_/¯').trim() }); return true; }
+    if (cmd === 'ajuda') { toast('Comandos: /dado · /moeda · /shrug · Use **negrito**, *itálico* e `código`'); return true; }
+    return false;
+  }
+
+  $('#form').addEventListener('submit', e => {
+    e.preventDefault();
+    const input = $('#mensagem');
+    const t = input.value.trim();
+    if (!t && !pendenteImg) {
+      $('#barra').classList.add('invalido');
+      setTimeout(() => $('#barra').classList.remove('invalido'), 1000);
+      input.focus();
+      return;
+    }
+    if (!socket.connected) return toast('Sem conexão. Aguarde a reconexão para enviar.', true);
+
+    if (pendenteImg) {
+      emitir({ tipo: 'imagem', img: pendenteImg, texto: t });
+      limparImagem();
+    } else if (!comando(t)) {
+      emitir({ tipo: 'texto', texto: t });
+    }
+    input.value = '';
+    ultimoDigitando = 0;
+    abrirPicker(false);
+  });
+
+  $('#mensagem').addEventListener('input', () => {
+    if (!eu) return;
+    const agora = Date.now();
+    if (agora - ultimoDigitando > 2000) { ultimoDigitando = agora; emitir({ tipo: 'digitando' }); }
+  });
+
+  /* ---------- Imagens: escolher, colar, arrastar ---------- */
+  function comprimir(file) {
+    return new Promise((resolve, reject) => {
+      if (!file.type.startsWith('image/')) return reject(new Error('Esse arquivo não é uma imagem.'));
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        let max = 900, q = .78;
+        for (let i = 0; i < 7; i++) {
+          const esc = Math.min(1, max / Math.max(img.width, img.height));
+          const c = document.createElement('canvas');
+          c.width = Math.max(1, Math.round(img.width * esc));
+          c.height = Math.max(1, Math.round(img.height * esc));
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+          ctx.drawImage(img, 0, 0, c.width, c.height);
+          const data = c.toDataURL('image/jpeg', q);
+          if (data.length < LIMITE_IMG) { URL.revokeObjectURL(url); return resolve(data); }
+          max *= .78; q = Math.max(.4, q - .07);
+        }
+        URL.revokeObjectURL(url);
+        reject(new Error('A imagem é grande demais. Tente uma menor.'));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Não foi possível ler a imagem.')); };
+      img.src = url;
+    });
+  }
+  async function prepararImagem(file) {
+    try {
+      pendenteImg = await comprimir(file);
+      $('#previa-img').src = pendenteImg;
+      $('#previa').classList.remove('oculto');
+      $('#mensagem').focus();
+    } catch (err) { toast(err.message, true); }
+  }
+  function limparImagem() {
+    pendenteImg = null;
+    $('#previa').classList.add('oculto');
+    $('#arquivo').value = '';
+  }
+  $('#anexo').addEventListener('click', () => $('#arquivo').click());
+  $('#arquivo').addEventListener('change', e => { if (e.target.files[0]) prepararImagem(e.target.files[0]); });
+  $('#previa-x').addEventListener('click', limparImagem);
+
+  $('#mensagem').addEventListener('paste', e => {
+    const item = [...(e.clipboardData?.items || [])].find(i => i.type.startsWith('image/'));
+    if (item) { e.preventDefault(); prepararImagem(item.getAsFile()); }
+  });
+  const conversa = $('#conversa');
+  let arrastando = 0;
+  conversa.addEventListener('dragenter', e => { if (e.dataTransfer?.types?.includes('Files')) { arrastando++; $('#soltar').classList.add('ativo'); } });
+  conversa.addEventListener('dragleave', () => { arrastando = Math.max(0, arrastando - 1); if (!arrastando) $('#soltar').classList.remove('ativo'); });
+  conversa.addEventListener('dragover', e => e.preventDefault());
+  conversa.addEventListener('drop', e => {
+    e.preventDefault(); arrastando = 0; $('#soltar').classList.remove('ativo');
+    const f = e.dataTransfer?.files?.[0];
+    if (f) prepararImagem(f);
+  });
+  $('#lightbox').addEventListener('click', () => $('#lightbox').classList.remove('aberto'));
+
+  /* ---------- Renderização ---------- */
+  const lista = $('#mensagens');
+  lista.addEventListener('scroll', () => {
+    colado = lista.scrollHeight - lista.scrollTop - lista.clientHeight < 80;
+    if (colado) { novasContador = 0; $('#novas').classList.add('oculto'); }
+  });
+  $('#novas').addEventListener('click', rolarParaFim);
+  function rolarParaFim() { lista.scrollTop = lista.scrollHeight; }
+
+  function estadoVazio() {
+    const c = canalInfo(canalAtual);
+    const li = document.createElement('li');
+    li.className = 'vazio'; li.id = 'vazio';
+    li.innerHTML = '<span class="grande">👋</span><b></b><span></span>';
+    li.querySelector('b').textContent = 'Bem-vindo ao #' + c.nome;
+    li.lastElementChild.textContent = 'Este é o começo da conversa. Diga oi ou mande uma figurinha.';
+    return li;
+  }
+
+  function renderCanal() {
+    lista.innerHTML = '';
+    ultimaRender = null;
+    if (!store[canalAtual].length) lista.appendChild(estadoVazio());
+    store[canalAtual].forEach(m => adicionarMsg(m, false));
+    rolarParaFim(); colado = true;
+    atualizarDigitando();
+  }
+
+  function adicionarMsg(m, animar) {
+    document.getElementById('vazio')?.remove();
+
+    if (m.tipo === 'sistema') {
+      const li = document.createElement('li');
+      li.className = 'sistema' + (m.erro ? ' erro' : '');
+      li.textContent = m.texto;
+      lista.appendChild(li);
+      ultimaRender = null;
+      return;
+    }
+
+    const minha = eu && m.nome === eu.nome;
+    const cont = ultimaRender && ultimaRender.nome === m.nome && (m.ts - ultimaRender.ts) < 5 * 60000;
+    const citado = eu && !minha && m.tipo !== 'sticker' && (m.texto || '').toLowerCase().includes('@' + eu.nome.toLowerCase());
+
+    const li = document.createElement('li');
+    li.className = 'msg' + (animar ? ' entrou' : '') + (cont ? ' cont' : ' nova') + (minha ? ' minha' : '') + (citado ? ' cita' : '');
+    li.dataset.id = m.id;
+
+    const corpo = document.createElement('div');
+    corpo.className = 'corpo';
+    if (!cont) {
+      const cab = document.createElement('div'); cab.className = 'cabecalho';
+      const autor = document.createElement('span'); autor.className = 'autor';
+      autor.textContent = m.nome; autor.style.color = corDoNome(m.nome);
+      const h = document.createElement('span'); h.className = 'hora'; h.textContent = hora(m.ts);
+      cab.append(autor, h);
+      corpo.appendChild(cab);
+    }
+
+    if (m.tipo === 'sticker') {
+      const s = criarSticker(m.sticker);
+      if (animar) s.classList.add('pop');
+      corpo.appendChild(s);
+    } else {
+      if (m.tipo === 'imagem') {
+        const img = document.createElement('img');
+        img.className = 'foto'; img.src = m.img; img.alt = 'Imagem enviada por ' + m.nome; img.loading = 'lazy';
+        img.addEventListener('load', () => { if (colado) rolarParaFim(); });
+        img.addEventListener('click', () => { $('#lightbox img').src = m.img; $('#lightbox').classList.add('aberto'); });
+        corpo.appendChild(img);
+      }
+      if (m.texto) {
+        const t = document.createElement('div'); t.className = 'texto';
+        montarTexto(t, m.texto);
+        corpo.appendChild(t);
+      }
+    }
+
+    const rc = document.createElement('div'); rc.className = 'reacoes';
+    corpo.appendChild(rc);
+
+    const tools = document.createElement('div'); tools.className = 'tools';
+    REACOES_RAPIDAS.forEach(e => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-label', 'Reagir com ' + e);
+      b.addEventListener('click', ev => { ev.stopPropagation(); alternarReacao(m.id, e); li.classList.remove('sel'); });
+      tools.appendChild(b);
+    });
+
+    li.append(criarAvatar(m.nome, m.av), corpo, tools);
+    li.addEventListener('click', ev => {
+      if (ev.target.closest('a, img, button')) return;
+      const ja = li.classList.contains('sel');
+      document.querySelectorAll('.msg.sel').forEach(x => x.classList.remove('sel'));
+      if (!ja) li.classList.add('sel');
+    });
+    lista.appendChild(li);
+    ultimaRender = m;
+    atualizarReacoes(m.id);
+  }
+
+  /* ---------- Reações ---------- */
+  function alternarReacao(alvo, emoji) { emitir({ tipo: 'reacao', alvo, emoji }); }
+  function aplicarReacao(m) {
+    const r = reacoes[m.alvo] = reacoes[m.alvo] || {};
+    const s = r[m.emoji] = r[m.emoji] || new Set();
+    s.has(m.nome) ? s.delete(m.nome) : s.add(m.nome);
+    if (!s.size) delete r[m.emoji];
+    atualizarReacoes(m.alvo);
+  }
+  function atualizarReacoes(id) {
+    const li = lista.querySelector(`.msg[data-id="${CSS.escape(id)}"]`);
+    if (!li) return;
+    const box = li.querySelector('.reacoes');
+    box.innerHTML = '';
+    Object.entries(reacoes[id] || {}).forEach(([emoji, nomes]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (eu && nomes.has(eu.nome) ? ' meu' : '');
+      b.title = [...nomes].join(', ');
+      b.append(document.createTextNode(emoji + ' '));
+      const n = document.createElement('b'); n.textContent = nomes.size;
+      b.appendChild(n);
+      b.addEventListener('click', ev => { ev.stopPropagation(); alternarReacao(id, emoji); });
+      box.appendChild(b);
+    });
+  }
+
+  /* ---------- Canais ---------- */
+  function renderListaCanais() {
+    const box = $('#lista-canais');
+    box.innerHTML = '';
+    CANAIS.forEach(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const nl = naoLidas[c.id];
+      b.className = 'canal' + (c.id === canalAtual ? ' ativo' : '') + (nl ? ' tem-novas' : '');
+      const h = document.createElement('span'); h.className = 'hash'; h.textContent = '#';
+      b.append(h, document.createTextNode(c.nome));
+      if (nl) {
+        const bd = document.createElement('span');
+        bd.className = 'badge' + (nl.men ? ' men' : '');
+        bd.textContent = nl.n > 99 ? '99+' : nl.n;
+        b.appendChild(bd);
+      }
+      b.addEventListener('click', () => trocarCanal(c.id));
+      box.appendChild(b);
+    });
+  }
+  function trocarCanal(id) {
+    canalAtual = id;
+    delete naoLidas[id];
+    const c = canalInfo(id);
+    $('#topo-nome').textContent = c.nome;
+    $('#topo-desc').textContent = c.desc;
+    $('#mensagem').placeholder = 'Mensagem em #' + c.nome;
+    $('#canais').classList.remove('aberto');
+    renderListaCanais();
+    renderCanal();
+  }
+  $('#menu-btn').addEventListener('click', e => { e.stopPropagation(); $('#canais').classList.toggle('aberto'); });
+  document.addEventListener('click', e => { if (!e.target.closest('#canais') && !e.target.closest('#menu-btn')) $('#canais').classList.remove('aberto'); });
+
+  /* ---------- Digitando e membros ---------- */
+  function atualizarDigitando() {
+    const nomes = [...digitando[canalAtual].keys()];
+    const box = $('#digitando');
+    box.innerHTML = '';
+    if (!nomes.length) return;
+    const p = document.createElement('span'); p.className = 'pontos'; p.innerHTML = '<i></i><i></i><i></i>';
+    const t = document.createElement('span');
+    t.textContent = nomes.length === 1 ? `${nomes[0]} está digitando`
+                  : nomes.length === 2 ? `${nomes[0]} e ${nomes[1]} estão digitando`
+                  : 'Várias pessoas estão digitando';
+    box.append(p, t);
+  }
+  function renderMembros() {
+    const agora = Date.now();
+    const outros = [];
+    presenca.forEach((v, n) => { if ((!eu || n !== eu.nome) && agora - v.ts < 50000) outros.push({ nome: n, av: v.av }); });
+    const todos = eu ? [{ nome: eu.nome, av: eu.av }, ...outros] : outros;
+    $('#membros-titulo').textContent = `Online · ${todos.length}`;
+    const box = $('#membros');
+    box.innerHTML = '';
+    todos.forEach(u => {
+      const d = document.createElement('div'); d.className = 'membro';
+      const s = document.createElement('span'); s.textContent = u.nome;
+      d.append(criarAvatar(u.nome, u.av), s);
+      box.appendChild(d);
+    });
+  }
+  setInterval(() => { if (eu) emitir({ tipo: 'oi' }); renderMembros(); }, 20000);
+  setInterval(renderMembros, 10000);
+
+  /* ---------- Recebimento ---------- */
+  function normalizar(d) {
+    if (!d || typeof d !== 'object') return null;
+    const nome = String(d.nome || '').trim().slice(0, 24);
+    if (!nome) return null;
+    const m = {
+      id: String(d.id || novoId()).slice(0, 40),
+      tipo: d.tipo || 'texto',
+      nome,
+      av: typeof d.av === 'string' ? d.av.slice(0, 8) : '',
+      canal: store[d.canal] ? d.canal : 'geral',
+      ts: Number.isFinite(d.ts) ? d.ts : Date.now(),
+      texto: String(d.texto ?? d.mensagem ?? '').slice(0, 2000)
+    };
+    if (m.tipo === 'sticker') {
+      const s = String(d.sticker || '');
+      if (!/^[et]:.{1,20}$/u.test(s)) return null;
+      m.sticker = s;
+    }
+    if (m.tipo === 'imagem') {
+      if (typeof d.img !== 'string' || !/^data:image\/(jpeg|png|webp|gif);base64,/.test(d.img)) return null;
+      m.img = d.img;
+    }
+    if (m.tipo === 'reacao') { m.alvo = String(d.alvo || ''); m.emoji = String(d.emoji || '').slice(0, 8); }
+    return m;
+  }
+
+  socket.on('chat message', dados => {
+    const m = normalizar(dados);
+    if (!m) return;
+    const meu = eu && m.nome === eu.nome;
+
+    if (!meu && m.tipo !== 'saiu') presenca.set(m.nome, { av: m.av, ts: Date.now() });
+
+    switch (m.tipo) {
+      case 'oi': renderMembros(); return;
+      case 'saiu': presenca.delete(m.nome); renderMembros(); return;
+      case 'digitando': {
+        if (meu) return;
+        const mapa = digitando[m.canal];
+        clearTimeout(mapa.get(m.nome));
+        mapa.set(m.nome, setTimeout(() => { mapa.delete(m.nome); if (m.canal === canalAtual) atualizarDigitando(); }, 3500));
+        if (m.canal === canalAtual) atualizarDigitando();
+        return;
+      }
+      case 'reacao': aplicarReacao(m); return;
+      case 'entrou':
+        renderMembros();
+        if (!meu && eu) emitir({ tipo: 'oi' });
+        guardar({ id: m.id, tipo: 'sistema', nome: m.nome, canal: 'geral', ts: m.ts, texto: `${m.av || '👋'} ${m.nome} entrou no chat` }, meu);
+        return;
+      case 'texto': case 'imagem': case 'sticker': case 'sistema':
+        guardar(m, meu);
+        return;
+    }
+  });
+
+  function guardar(m, meu) {
+    if (m.tipo !== 'sistema') {
+      const r = digitando[m.canal]; clearTimeout(r.get(m.nome)); r.delete(m.nome);
+    }
+    store[m.canal].push(m);
+    if (store[m.canal].length > 300) store[m.canal].shift();
+
+    if (m.canal === canalAtual) {
+      adicionarMsg(m, true);
+      atualizarDigitando();
+      if (colado || meu) rolarParaFim();
+      else { novasContador++; $('#novas').textContent = `↓ ${novasContador} nova${novasContador > 1 ? 's' : ''}`; $('#novas').classList.remove('oculto'); }
+    } else if (m.tipo !== 'sistema' || m.canal === 'geral') {
+      const nl = naoLidas[m.canal] = naoLidas[m.canal] || { n: 0, men: false };
+      nl.n++;
+      if (eu && (m.texto || '').toLowerCase().includes('@' + eu.nome.toLowerCase())) nl.men = true;
+      renderListaCanais();
+    }
+
+    if (!meu && m.tipo !== 'sistema') {
+      bipe();
+      if (document.hidden) { tituloPendente++; document.title = `(${tituloPendente}) XYZ Arena · Chat`; }
+    }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) { tituloPendente = 0; document.title = 'XYZ Arena · Chat'; }
+  });
+
+  /* ---------- Conexão ---------- */
+  socket.on('connect', () => {
+    $('#status').textContent = 'XYZ Arena';
+    $('#canais').classList.add('online');
+    $('#enviar').disabled = false;
+    if (eu) { $('#perfil-estado').textContent = 'Online'; emitir({ tipo: 'oi' }); }
+  });
+  socket.on('disconnect', () => {
+    $('#status').textContent = 'Desconectado';
+    $('#canais').classList.remove('online');
+    $('#enviar').disabled = true;
+    if (eu) $('#perfil-estado').textContent = 'Reconectando...';
+    guardar({ id: novoId(), tipo: 'sistema', nome: '', canal: canalAtual, ts: Date.now(), texto: 'Conexão perdida. Tentando reconectar...', erro: true }, true);
+  });
+  socket.on('connect_error', () => {
+    $('#status').textContent = 'Erro de conexão';
+    $('#canais').classList.remove('online');
+  });
+  window.addEventListener('beforeunload', () => { if (eu) emitir({ tipo: 'saiu' }); });
+
+  /* ---------- Login ---------- */
+  let avatarEscolhido = lerStorage('xyz-av', AVATARES[0]);
+  AVATARES.forEach(a => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.textContent = a; b.setAttribute('aria-label', 'Avatar ' + a);
+    b.setAttribute('aria-pressed', String(a === avatarEscolhido));
+    b.addEventListener('click', () => {
+      avatarEscolhido = a;
+      document.querySelectorAll('#avatares button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    });
+    $('#avatares').appendChild(b);
+  });
+  $('#login-nome').value = lerStorage('xyz-nome', '');
+
+  function entrar() {
+    const input = $('#login-nome');
+    const nome = input.value.trim().replace(/\s+/g, ' ');
+    if (nome.length < 2) {
+      input.classList.add('invalido');
+      $('#login-erro').textContent = 'Digite um nome com pelo menos 2 letras.';
+      input.focus();
+      return;
+    }
+    eu = { nome, av: avatarEscolhido };
+    gravarStorage('xyz-nome', nome); gravarStorage('xyz-av', avatarEscolhido);
+
+    $('#login').classList.add('oculto');
+    $('#perfil-nome').textContent = nome;
+    $('#perfil-estado').textContent = socket.connected ? 'Online' : 'Conectando...';
+    const pa = $('#perfil-avatar');
+    pa.textContent = eu.av; pa.style.background = corDoNome(nome);
+
+    renderMembros();
+    emitir({ tipo: 'entrou' });
+    emitir({ tipo: 'oi' });
+    $('#mensagem').focus();
+  }
+  $('#entrar').addEventListener('click', entrar);
+  $('#login-nome').addEventListener('keydown', e => { if (e.key === 'Enter') entrar(); });
+  $('#login-nome').addEventListener('input', () => { $('#login-nome').classList.remove('invalido'); $('#login-erro').textContent = ''; });
+
+  /* ---------- Início ---------- */
+  $('#enviar').disabled = true;
+  renderListaCanais();
+  renderCanal();
+  $('#login-nome').focus();
+  </script>
+</body>
+</html>
